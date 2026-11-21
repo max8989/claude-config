@@ -2,11 +2,22 @@
 # Check the existing SSH route before activating the home-server VPN.
 set -euo pipefail
 
-readonly server='maxime@192.168.2.42'
+# Optional target: maxime-server (default, 192.168.2.42, the VPN endpoint) or
+# homeserver (192.168.2.43, NixOS builder + Attic cache). Both sit on the home
+# LAN, so the same VPN profile reaches either.
+case "${1:-maxime-server}" in
+  maxime-server|maxime@192.168.2.42) server='maxime@192.168.2.42' ;;
+  homeserver|maxime@192.168.2.43) server='maxime@192.168.2.43' ;;
+  *)
+    printf 'Usage: %s [maxime-server|homeserver]\n' "$0" >&2
+    exit 2
+    ;;
+esac
+readonly server
 readonly vpn='maxime-server-nix'
 
-if (( $# )); then
-  printf 'Usage: %s\n' "$0" >&2
+if (( $# > 1 )); then
+  printf 'Usage: %s [maxime-server|homeserver]\n' "$0" >&2
   exit 2
 fi
 if ! command -v ssh >/dev/null 2>&1; then

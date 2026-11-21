@@ -7,6 +7,19 @@ askpass helper opens a desktop password dialog. The user enters their password
 directly in that dialog. Never request passwords in chat, put them in tool
 arguments, or store or log them. Normal sudo credential caching still applies.
 
+## Nix builds — use the homeserver
+
+When a Nix build would compile locally (`nixos-rebuild`, `nix build` of a
+`~/repos/nixos-dotfiles` host or package, anything not already in a cache),
+build it on the homeserver (`maxime@192.168.2.43`) so the result lands in its
+Attic cache, then let the local machine download it. You may connect to the
+home machines whenever a task needs them: use the
+[`home-server`](skills/home-server/SKILL.md) skill, which tries SSH first and
+brings up the existing `maxime-server-nix` OpenVPN profile only if the network
+is unreachable. Follow its "Build Nix packages on the homeserver" steps.
+Connecting and building are allowed. Deploying, restarting services, or
+changing the server's configuration still needs the user's request.
+
 ## UI work — test with Chrome DevTools MCP
 
 For every UI change, use **Chrome DevTools MCP** to test the running UI in
