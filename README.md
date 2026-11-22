@@ -103,15 +103,6 @@ LSP plugins also need their language server installed on the host:
 | `lua-lsp` | `lua-language-server` | `pacman -S lua-language-server` (Arch) |
 | `csharp-lsp` | [`csharp-ls`](https://github.com/razzmatazz/csharp-language-server) | `dotnet tool install --global csharp-ls` (needs .NET SDK 6+) |
 
-**Third-party marketplaces** (add the marketplace before installing):
-
-```
-/plugin marketplace add mksglu/context-mode
-/plugin install context-mode@context-mode
-```
-
-- [`context-mode`](https://github.com/mksglu/context-mode) — context-window optimizer (sandboxed tool output, FTS5 knowledge base, hook-based `curl`/`wget` blocking)
-
 ### 3. MCP server dependencies
 
 The server in `.mcp.json` runs through `npx`, provided by the npm prerequisite:
@@ -125,11 +116,10 @@ The server in `.mcp.json` runs through `npx`, provided by the npm prerequisite:
 Inside Claude Code:
 
 ```
-/ctx doctor   # context-mode self-check
 /mcp          # lists connected MCP servers
 ```
 
-All servers should report `connected`; `ctx doctor` should be green across the board.
+All servers should report `connected`.
 
 ## Codex defaults
 

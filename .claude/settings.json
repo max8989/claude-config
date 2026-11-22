@@ -2,18 +2,6 @@
   "permissions": {
     "defaultMode": "auto"
   },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "h=\"$HOME/.claude/hooks/context-mode-cache-heal.mjs\"; [ -x \"$h\" ] && \"$h\" || true"
-          }
-        ]
-      }
-    ]
-  },
   "enabledPlugins": {
     "context7@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
@@ -22,7 +10,6 @@
     "typescript-lsp@claude-plugins-official": true,
     "lua-lsp@claude-plugins-official": true,
     "csharp-lsp@claude-plugins-official": true,
-    "context-mode@context-mode": true,
     "skill-creator@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "pyright-lsp@claude-plugins-official": true,
@@ -30,12 +17,6 @@
     "agent-skills@addy-agent-skills": true
   },
   "extraKnownMarketplaces": {
-    "context-mode": {
-      "source": {
-        "source": "github",
-        "repo": "mksglu/context-mode"
-      }
-    },
     "addy-agent-skills": {
       "source": {
         "source": "github",
