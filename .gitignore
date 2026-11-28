@@ -1,1 +1,4 @@
 /bin/
+
+# Claude.ai-synced skills (managed by the app, not by this repo)
+.claude/skills/synced/
