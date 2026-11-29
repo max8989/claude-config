@@ -15,7 +15,7 @@ description: Access Maxime's home machines — maxime-server (maxime@192.168.2.4
 Run the bundled helper before the remote task:
 
 ```sh
-bash "${CODEX_HOME:-$HOME/.codex}/skills/home-server/scripts/ensure-access.sh" [maxime-server|homeserver]
+bash "$HOME/.agents/skills/home-server/scripts/ensure-access.sh" [maxime-server|homeserver]
 ```
 
 With no argument it targets `maxime-server`. Both hosts are on the home LAN, so the same VPN profile reaches either.

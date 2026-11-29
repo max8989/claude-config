@@ -1,8 +1,9 @@
 # claude-configs
 
-Stow-managed configuration for Claude Code, Codex, and other tools that support
-the AGENTS.md and Agent Skills standards. Claude files remain the canonical
-source; the agent-standard files reference them.
+Stow-managed configuration for Claude Code, Codex, Antigravity, and other tools
+that support the AGENTS.md and Agent Skills standards. Claude files remain the
+canonical source; the agent-standard and Antigravity files reference or link to
+them.
 
 ## Layout
 
@@ -14,6 +15,10 @@ source; the agent-standard files reference them.
 .codex/
   AGENTS.md           # Codex global entry point referencing .claude/CLAUDE.md
   config.toml         # Codex defaults and existing preferences
+.gemini/config/
+  AGENTS.md           # symlink to .claude/CLAUDE.md (Antigravity global rules)
+  skills              # symlink to .agents/skills (Antigravity global skills)
+  mcp_config.json     # Antigravity global MCP servers (chrome-devtools, context7)
 .local/bin/codex-sudo-askpass # desktop password dialog used by sudo -A
 .agents/AGENTS.md      # ~/.agents entry point referencing .claude/CLAUDE.md
 .agents/skills/       # reusable skills and wrappers referencing .claude/skills
@@ -163,6 +168,37 @@ Restart Codex and use `/mcp` to check the connections. Supabase remains configur
 but requires authorization before its tools are available. The global Codex
 configuration also includes these servers and preserves the existing Playwright
 entry.
+
+## Antigravity defaults
+
+Stow installs `~/.gemini/config/AGENTS.md`, `~/.gemini/config/skills`, and
+`~/.gemini/config/mcp_config.json`, which apply globally across Antigravity CLI
+(`agy`), Antigravity App, and Antigravity IDE:
+
+- **Global rules**: `~/.gemini/config/AGENTS.md` symlinks directly to
+  `.claude/CLAUDE.md`, so the canonical rules load automatically in every
+  workspace without duplicating content or prompting for non-workspace file
+  reads.
+- **Global skills**: `~/.gemini/config/skills` symlinks to `.agents/skills`,
+  exposing all shared skills globally across workspaces.
+- **Global MCP servers**: `~/.gemini/config/mcp_config.json` configures
+  `chrome-devtools` (`npx -y chrome-devtools-mcp@latest --isolated`) and
+  `context7` (`https://mcp.context7.com/mcp`) to satisfy the UI verification
+  and documentation lookup rules in `CLAUDE.md`.
+
+Verify from any directory:
+
+```bash
+agy mcp list
+```
+
+Inside an interactive `agy` session, use `/mcp` to inspect live server status
+and `/skills` to browse loaded skills.
+
+For `sudo -A` to work in Antigravity sessions, export
+`SUDO_ASKPASS="$HOME/.local/bin/codex-sudo-askpass"` in your shell or NixOS
+session environment (unlike Codex, Antigravity inherits environment variables
+from your shell rather than a tool-specific config file).
 
 ## Reusable application skills
 

@@ -32,10 +32,19 @@ run_stow() {
   stow --dir="$STOW_DIR" --target="$TARGET" --ignore="$IGNORE_REGEX" "$@" "$PKG"
 }
 
+# Ensure tool home directories exist as real directories so stow links
+# individual config files inside them rather than folding the whole directory
+# into the repo (which would cause runtime state, logs, and OAuth tokens to be
+# written inside git).
+ensure_target_dirs() {
+  mkdir -p "$TARGET/.claude" "$TARGET/.codex" "$TARGET/.gemini/config"
+}
+
 # A real file where stow wants to put a symlink aborts the whole run — and a
 # fresh machine reliably has some (Claude writes its own ~/.claude/settings.json
-# on first launch). Move those aside rather than failing or, worse, adopting
-# them into the repo. Symlinks are left alone: stow re-points its own.
+# on first launch, Antigravity writes ~/.gemini/config/mcp_config.json). Move
+# those aside rather than failing or, worse, adopting them into the repo.
+# Symlinks are left alone: stow re-points its own.
 backup_conflicts() {
   local stamp src rel target
   stamp="$(date +%Y%m%d-%H%M%S)"
@@ -43,18 +52,22 @@ backup_conflicts() {
     rel="${src#"$REPO_DIR"/}"
     [[ "$rel" =~ $IGNORE_REGEX ]] && continue
     target="$TARGET/$rel"
-    [[ -e "$target" && ! -L "$target" && ! -d "$target" ]] || continue
+    if [[ -L "$src" && -d "$src" ]]; then
+      [[ -e "$target" && ! -L "$target" ]] || continue
+    else
+      [[ -e "$target" && ! -L "$target" && ! -d "$target" ]] || continue
+    fi
     # A parent directory may already be a stowed symlink. In that case the
     # target is this source file, so moving it would move the repo's own file.
     [[ "$src" -ef "$target" ]] && continue
     mv "$target" "$target.pre-stow-$stamp"
     echo "  moved existing $target -> $target.pre-stow-$stamp"
-  done < <(find "$REPO_DIR" -type f -not -path "$REPO_DIR/.git/*")
+  done < <(find "$REPO_DIR" \( -type f -o -type l \) -not -path "$REPO_DIR/.git/*")
 }
 
 ACTION="${1:-stow}"
 case "$ACTION" in
-  stow)     backup_conflicts; run_stow --restow ;;
+  stow)     ensure_target_dirs; backup_conflicts; run_stow --restow ;;
   unstow)   run_stow --delete ;;
   adopt)    run_stow --adopt && run_stow --restow ;;
   simulate) run_stow --simulate --verbose --restow ;;
