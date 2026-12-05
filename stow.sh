@@ -37,7 +37,7 @@ run_stow() {
 # into the repo (which would cause runtime state, logs, and OAuth tokens to be
 # written inside git).
 ensure_target_dirs() {
-  mkdir -p "$TARGET/.claude" "$TARGET/.codex" "$TARGET/.gemini/config"
+  mkdir -p "$TARGET/.claude" "$TARGET/.codex" "$TARGET/.gemini/config" "$TARGET/.gemini/antigravity-cli"
 }
 
 # A real file where stow wants to put a symlink aborts the whole run — and a

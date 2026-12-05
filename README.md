@@ -19,6 +19,9 @@ them.
   AGENTS.md           # symlink to .claude/CLAUDE.md (Antigravity global rules)
   skills              # symlink to .agents/skills (Antigravity global skills)
   mcp_config.json     # Antigravity global MCP servers (chrome-devtools, context7)
+  hooks.json          # Antigravity global hooks (tmux agent status colours)
+.gemini/antigravity-cli/
+  settings.json       # Antigravity CLI defaults (unattended permissions, no sandbox)
 .local/bin/codex-sudo-askpass # desktop password dialog used by sudo -A
 .agents/AGENTS.md      # ~/.agents entry point referencing .claude/CLAUDE.md
 .agents/skills/       # reusable skills and wrappers referencing .claude/skills
@@ -171,9 +174,10 @@ entry.
 
 ## Antigravity defaults
 
-Stow installs `~/.gemini/config/AGENTS.md`, `~/.gemini/config/skills`, and
-`~/.gemini/config/mcp_config.json`, which apply globally across Antigravity CLI
-(`agy`), Antigravity App, and Antigravity IDE:
+Stow installs `~/.gemini/config/AGENTS.md`, `~/.gemini/config/skills`,
+`~/.gemini/config/mcp_config.json`, and `~/.gemini/antigravity-cli/settings.json`,
+which apply globally across Antigravity CLI (`agy`), Antigravity App, and
+Antigravity IDE (with `settings.json` configuring `agy` specifically):
 
 - **Global rules**: `~/.gemini/config/AGENTS.md` symlinks directly to
   `.claude/CLAUDE.md`, so the canonical rules load automatically in every
@@ -185,6 +189,16 @@ Stow installs `~/.gemini/config/AGENTS.md`, `~/.gemini/config/skills`, and
   `chrome-devtools` (`npx -y chrome-devtools-mcp@latest --isolated`) and
   `context7` (`https://mcp.context7.com/mcp`) to satisfy the UI verification
   and documentation lookup rules in `CLAUDE.md`.
+- **CLI permissions**: `~/.gemini/antigravity-cli/settings.json` sets
+  `agentMode: "accept-edits"`, `toolPermission: "always-proceed"`,
+  `artifactReviewPolicy: "always-proceed"`, `allowNonWorkspaceAccess: true`,
+  and `enableTerminalSandbox: false` so `agy` runs without approval prompts or
+  terminal sandboxing. Before stowing over an existing installation, merge any
+  host-specific `agy` preferences you want to keep from the `.pre-stow-*`
+  backup into `.gemini/antigravity-cli/settings.json`.
+- **Hooks**: `~/.gemini/config/hooks.json` calls `tmux-agy-state` (from
+  nixos-dotfiles) so `agy` panes colour the tmux status bar like Claude Code.
+  It is a no-op when the command is missing or outside tmux.
 
 Verify from any directory:
 
