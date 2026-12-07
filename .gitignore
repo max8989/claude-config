@@ -1,4 +1,5 @@
 /bin/
 
-# Claude.ai-synced skills (managed by the app, not by this repo)
+# Claude.ai-synced skills and skill trash (managed by the app, not by this repo)
 .claude/skills/synced/
+.claude/skills/.trash/
