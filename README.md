@@ -185,6 +185,11 @@ Antigravity IDE (with `settings.json` configuring `agy` specifically):
   reads.
 - **Global skills**: `~/.gemini/config/skills` symlinks to `.agents/skills`,
   exposing all shared skills globally across workspaces.
+- **Plugins**: `install.sh` installs `addyosmani/agent-skills` as a native
+  Antigravity plugin (`agy plugin install https://github.com/addyosmani/agent-skills`)
+  into `~/.gemini/config/plugins/agent-skills/`, which namespaces all of its
+  skills as `agent-skills:<name>` and registers its bundled subagents (matching
+  Claude Code and Codex without duplicating loose copies in `.agents/skills/`).
 - **Global MCP servers**: `~/.gemini/config/mcp_config.json` configures
   `chrome-devtools` (`npx -y chrome-devtools-mcp@latest --isolated`) and
   `context7` (`https://mcp.context7.com/mcp`) to satisfy the UI verification

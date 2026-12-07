@@ -137,6 +137,19 @@ echo
 echo "==> Stowing Claude and agent-standard configs into \$HOME"
 "$REPO_DIR/stow.sh"
 
+# ---- install Antigravity CLI plugins ---------------------------------------
+echo
+echo "==> Installing Antigravity CLI plugins"
+if command -v agy >/dev/null 2>&1; then
+  if [[ -d "$HOME/.gemini/config/plugins/agent-skills" ]]; then
+    echo "    agent-skills plugin already installed"
+  else
+    agy plugin install https://github.com/addyosmani/agent-skills
+  fi
+else
+  echo "    SKIP: agy not available — skipping Antigravity plugin install."
+fi
+
 # ---- done ------------------------------------------------------------------
 echo
 if (( ${#MISSING_NIX[@]} )); then
