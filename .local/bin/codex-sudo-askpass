@@ -1,8 +1,249 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# sudo captures the helper's stdout directly; keep it limited to the password.
-exec yad --entry --hide-text \
+# sudo captures this helper's stdout directly as the password; every side effect
+# below must keep fd 1 untouched.
+
+prompt="${1:-Password:}"
+nid="sudo-askpass-$$"
+notify_tty=""
+notify_mode=""
+tmux_marked=0
+prev_state=""
+prev_color=""
+lock_file=""
+
+# Recover terminal/tmux env from the first readable ancestor (past setuid sudo)
+# in case sudo's env_reset stripped TMUX_PANE / TMUX / KITTY_PID.
+inherit_ancestor_env() {
+  local p="$$" line ppid key val
+  [ -d /proc ] || return 0
+  for _ in $(seq 1 16); do
+    [ -r "/proc/$p/stat" ] || break
+    line="$(cat "/proc/$p/stat" 2>/dev/null || true)"
+    [ -n "$line" ] || break
+    ppid="${line##*) }"
+    ppid="${ppid#* }"
+    ppid="${ppid%% *}"
+    p="$ppid"
+    [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || break
+    if [ -r "/proc/$p/environ" ]; then
+      while IFS='=' read -r key val; do
+        case "$key" in
+          TMUX | TMUX_PANE | KITTY_PID | KITTY_WINDOW_ID | TERM)
+            if [ -z "${!key:-}" ] && [ -n "$val" ]; then
+              export "$key=$val"
+            fi
+            ;;
+        esac
+      done < <(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null || true)
+      break
+    fi
+  done
+}
+
+inherit_ancestor_env 2>/dev/null || true
+pane="${TMUX_PANE:-}"
+
+clean_text() {
+  local s="$1"
+  s="$(printf '%s' "$s" | tr '\000-\037\177' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//' | cut -c1-160)"
+  printf '%s' "$s"
+}
+
+find_ancestor_kitty_pid() {
+  local p="$1" line comm ppid
+  [ -d /proc ] || return 0
+  for _ in $(seq 1 64); do
+    [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || return 0
+    [ -r "/proc/$p/stat" ] || return 0
+    line="$(cat "/proc/$p/stat" 2>/dev/null || true)"
+    [ -n "$line" ] || return 0
+    comm="${line#*(}"
+    comm="${comm%)*}"
+    if [ "$comm" = "kitty" ]; then
+      printf '%s' "$p"
+      return 0
+    fi
+    ppid="${line##*) }"
+    ppid="${ppid#* }"
+    ppid="${ppid%% *}"
+    p="$ppid"
+  done
+}
+
+find_kitty_tty() {
+  local p="$$" line ppid fd cand best=""
+  [ -d /proc ] || return 0
+  for _ in $(seq 1 64); do
+    [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null || break
+    [ -r "/proc/$p/stat" ] || break
+    line="$(cat "/proc/$p/stat" 2>/dev/null || true)"
+    [ -n "$line" ] || break
+    ppid="${line##*) }"
+    ppid="${ppid#* }"
+    ppid="${ppid%% *}"
+
+    for fd in 0 1 2; do
+      cand="$(readlink "/proc/$p/fd/$fd" 2>/dev/null || true)"
+      case "$cand" in
+        /dev/pts/*)
+          if [ -w "$cand" ]; then
+            if [ -n "${KITTY_PID:-}" ] && [ "$ppid" = "$KITTY_PID" ]; then
+              printf '%s' "$cand"
+              return 0
+            fi
+            best="$cand"
+            break
+          fi
+          ;;
+      esac
+    done
+    p="$ppid"
+  done
+  if [ -n "$best" ] && { [ -n "${KITTY_PID:-}" ] || [ -n "${KITTY_WINDOW_ID:-}" ] || [[ "${TERM:-}" == xterm-kitty* ]] || [ -n "$(find_ancestor_kitty_pid "$$")" ]; }; then
+    printf '%s' "$best"
+  fi
+}
+
+send_osc99() {
+  local mode="$1" tty="$2" occasion="$3" title="$4" body="$5"
+  [ -n "$tty" ] && [ -w "$tty" ] || return 0
+  if [ "$mode" = "tmux" ]; then
+    printf '\033Ptmux;\033\033]99;i=%s:d=0:o=%s:u=2:p=title;%s\033\033\134\033\134\033Ptmux;\033\033]99;i=%s:d=1:o=%s:u=2:p=body;%s\033\033\134\033\134' \
+      "$nid" "$occasion" "$title" \
+      "$nid" "$occasion" "$body" >"$tty" 2>/dev/null || true
+  else
+    printf '\033]99;i=%s:d=0:o=%s:u=2:p=title;%s\033\134\033]99;i=%s:d=1:o=%s:u=2:p=body;%s\033\134' \
+      "$nid" "$occasion" "$title" \
+      "$nid" "$occasion" "$body" >"$tty" 2>/dev/null || true
+  fi
+}
+
+close_osc99() {
+  local mode="$1" tty="$2"
+  [ -n "$tty" ] && [ -w "$tty" ] || return 0
+  if [ "$mode" = "tmux" ]; then
+    printf '\033Ptmux;\033\033]99;i=%s:p=close;\033\033\134\033\134' "$nid" >"$tty" 2>/dev/null || true
+  else
+    printf '\033]99;i=%s:p=close;\033\134' "$nid" >"$tty" 2>/dev/null || true
+  fi
+}
+
+set_tmux_opt() {
+  if [ -n "$3" ]; then
+    tmux set-option -q "$1" -t "$pane" "$2" "$3"
+  else
+    tmux set-option -qu "$1" -t "$pane" "$2"
+  fi
+}
+
+notify_start() {
+  local body title occasion meta tty sess win win_active pane_active attached client_pid kitty_pid
+  body="$(clean_text "$prompt")"
+  [ -n "$body" ] || body="Password required"
+
+  if [ -n "$pane" ] && command -v tmux >/dev/null 2>&1; then
+    meta="$(tmux display-message -p -t "$pane" \
+      '#{pane_tty}|#{session_name}|#{window_index}:#{window_name}|#{window_active}|#{pane_active}|#{session_attached}' \
+      2>/dev/null || true)"
+    IFS='|' read -r tty sess win win_active pane_active attached <<<"$meta"
+
+    lock_file="${XDG_RUNTIME_DIR:-/tmp}/tmux-agy-state-${pane#%}.lock"
+    (
+      exec 9>"$lock_file" || exit 0
+      if command -v flock >/dev/null 2>&1; then
+        flock -w 1 9 || exit 0
+      fi
+      tmux set-option -q -p -t "$pane" @sudo_askpass_pid "$$"
+      for scope in -p -w; do
+        tmux set-option -q "$scope" -t "$pane" @claude_state waiting
+        tmux set-option -q "$scope" -t "$pane" @claude_color "#f7768e"
+      done
+      tmux refresh-client -S
+    ) 2>/dev/null || true
+
+    tmux_marked=1
+
+    if [ -n "$sess" ]; then
+      client_pid="$(tmux list-clients -t "$sess" -F '#{client_pid}' 2>/dev/null | head -n 1 || true)"
+      if [ -n "$client_pid" ]; then
+        kitty_pid="$(find_ancestor_kitty_pid "$client_pid")"
+        [ -n "$kitty_pid" ] && export SUDO_REQUESTING_KITTY_PID="$kitty_pid"
+      fi
+    fi
+
+    if [ "${attached:-0}" -gt 0 ] 2>/dev/null && [ -n "$tty" ] && [ -w "$tty" ]; then
+      if [ "$win_active" = 1 ] && [ "$pane_active" = 1 ]; then
+        occasion="unfocused"
+      else
+        occasion="always"
+      fi
+      title="$(clean_text "sudo (${sess} · ${win})")"
+      [ -n "$title" ] || title="sudo authentication"
+      notify_mode="tmux"
+      notify_tty="$tty"
+      send_osc99 "$notify_mode" "$notify_tty" "$occasion" "$title" "$body"
+    fi
+  else
+    tty="$(find_kitty_tty)"
+    kitty_pid="$(find_ancestor_kitty_pid "$$")"
+    if [ -z "$kitty_pid" ] && [ -n "${KITTY_PID:-}" ] && [ -d "/proc/${KITTY_PID}" ]; then
+      kitty_pid="$KITTY_PID"
+    fi
+    [ -n "$kitty_pid" ] && export SUDO_REQUESTING_KITTY_PID="$kitty_pid"
+    if [ -n "$tty" ]; then
+      notify_mode="kitty"
+      notify_tty="$tty"
+      send_osc99 "$notify_mode" "$notify_tty" "unfocused" "sudo authentication" "$body"
+    fi
+  fi
+}
+
+cleanup() {
+  {
+    [ -n "$notify_tty" ] && close_osc99 "$notify_mode" "$notify_tty"
+    if [ "$tmux_marked" = 1 ] && [ -n "$pane" ] && command -v tmux >/dev/null 2>&1; then
+      (
+        exec 9>"$lock_file" || exit 0
+        if command -v flock >/dev/null 2>&1; then
+          flock -w 1 9 || exit 0
+        fi
+        cur_pid="$(tmux show-options -pqv -t "$pane" @sudo_askpass_pid 2>/dev/null || true)"
+        if [ "$cur_pid" = "$$" ]; then
+          tmux set-option -qu -p -t "$pane" @sudo_askpass_pid
+          cur_state="$(tmux show-options -pqv -t "$pane" @claude_state 2>/dev/null || true)"
+          agy_waiting="$(tmux show-options -pqv -t "$pane" @agy_waiting 2>/dev/null || true)"
+          agy_waiting_subs="$(tmux show-options -pqv -t "$pane" @agy_waiting_subs 2>/dev/null || true)"
+          if [ "$cur_state" = "waiting" ] && [ "$agy_waiting" != "1" ] && [ -z "$agy_waiting_subs" ]; then
+            for scope in -p -w; do
+              set_tmux_opt "$scope" @claude_state "$prev_state"
+              set_tmux_opt "$scope" @claude_color "$prev_color"
+            done
+          fi
+          tmux refresh-client -S
+        fi
+      ) 2>/dev/null || true
+    fi
+  } >/dev/null 2>&1 || true
+}
+
+# Capture previous tmux state before marking it waiting.
+if [ -n "$pane" ] && command -v tmux >/dev/null 2>&1; then
+  prev_state="$(tmux show-options -pqv -t "$pane" @claude_state 2>/dev/null || true)"
+  prev_color="$(tmux show-options -pqv -t "$pane" @claude_color 2>/dev/null || true)"
+  if [ "$prev_state" = "waiting" ]; then
+    prev_state=""
+    prev_color=""
+  fi
+fi
+
+trap cleanup EXIT
+notify_start >/dev/null 2>&1 || true
+
+rc=0
+yad --entry --hide-text \
   --title="sudo authentication" \
-  --text="${1:-Password:}" \
-  --button="Cancel:1" --button="OK:0"
+  --text="$prompt" \
+  --button="Cancel:1" --button="OK:0" || rc=$?
+exit "$rc"

@@ -3,5 +3,7 @@
   "toolPermission": "always-proceed",
   "artifactReviewPolicy": "always-proceed",
   "allowNonWorkspaceAccess": true,
-  "enableTerminalSandbox": false
+  "enableTerminalSandbox": false,
+  "editorMode": "vim",
+  "vimInsertFirst": true
 }

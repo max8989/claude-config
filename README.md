@@ -21,7 +21,7 @@ them.
   mcp_config.json     # Antigravity global MCP servers (chrome-devtools, context7)
   hooks.json          # Antigravity global hooks (tmux agent status colours)
 .gemini/antigravity-cli/
-  settings.json       # Antigravity CLI defaults (unattended permissions, no sandbox)
+  settings.json       # Antigravity CLI defaults (Vim mode, unattended permissions, no sandbox)
 .local/bin/codex-sudo-askpass # desktop password dialog used by sudo -A
 .agents/AGENTS.md      # ~/.agents entry point referencing .claude/CLAUDE.md
 .agents/skills/       # reusable skills and wrappers referencing .claude/skills
@@ -189,11 +189,13 @@ Antigravity IDE (with `settings.json` configuring `agy` specifically):
   `chrome-devtools` (`npx -y chrome-devtools-mcp@latest --isolated`) and
   `context7` (`https://mcp.context7.com/mcp`) to satisfy the UI verification
   and documentation lookup rules in `CLAUDE.md`.
-- **CLI permissions**: `~/.gemini/antigravity-cli/settings.json` sets
+- **CLI settings & permissions**: `~/.gemini/antigravity-cli/settings.json` sets
   `agentMode: "accept-edits"`, `toolPermission: "always-proceed"`,
   `artifactReviewPolicy: "always-proceed"`, `allowNonWorkspaceAccess: true`,
-  and `enableTerminalSandbox: false` so `agy` runs without approval prompts or
-  terminal sandboxing. Before stowing over an existing installation, merge any
+  `enableTerminalSandbox: false`, `editorMode: "vim"`, and `vimInsertFirst: true`
+  so `agy` runs without approval prompts or terminal sandboxing, with Vim mode
+  enabled by default and bare `Enter` submitting from Insert mode. Before
+  stowing over an existing installation, merge any
   host-specific `agy` preferences you want to keep from the `.pre-stow-*`
   backup into `.gemini/antigravity-cli/settings.json`.
 - **Hooks**: `~/.gemini/config/hooks.json` calls `tmux-agy-state` (from
