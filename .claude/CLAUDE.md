@@ -61,3 +61,7 @@ a visible browser opened during development, use the shared
 **Before any internet research or platform lookup**, invoke the `agent-reach` skill first. Triggers: "research X", "search the web for X", "look this up", "see what people say about X", or any mention of / URL from Twitter/X, Reddit, Facebook, Instagram, YouTube, GitHub, Bilibili, XiaoHongShu, Xiaoyuzhou Podcast, LinkedIn, V2EX, Xueqiu, or RSS feeds. Run `agent-reach doctor` to check installed channels and tools; it prints JSON by default.
 
 **Not** for writing reports/analysis/translation (it only fetches content), write operations (posting/commenting/liking), or platforms covered by a dedicated skill (prefer that skill). If `agent-reach` is not in the available-skills list, it isn't installed on that machine — fall back to normal web tools.
+
+## Cloudflare — use the `cf` CLI
+
+When interacting with Cloudflare, use the `cf` CLI (`~/.npm-global/bin/cf`) unless the project has a Wrangler configuration file.

@@ -3,3 +3,10 @@
 # Claude.ai-synced skills and skill trash (managed by the app, not by this repo)
 .claude/skills/synced/
 .claude/skills/.trash/
+
+# AWS CLI agent-toolkit skills (managed by `aws agent-toolkit`, not by this repo)
+.*/skills/.aws-cli-skills.lock
+.*/skills/aws-*/
+.*/skills/amazon-*/
+.*/skills/*-aws/
+.*/skills/ocr-document-processing-skill/
